@@ -1,0 +1,12 @@
+name: ButcherPlugin
+version: 1.0.0
+main: ru.example.butcher.ButcherPlugin
+author: You
+commands:
+  butcherid:
+    description: Показывает UUID игрока
+  butchergive:
+    description: Выдаёт роль Бутчера, если UUID разрешён в конфиге
+  butchercoords:
+    description: Показывает координаты Члика
+    aliases: [chlikcoords]
