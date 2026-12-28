@@ -9,7 +9,6 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
@@ -26,7 +25,15 @@ import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 import org.bukkit.scheduler.BukkitRunnable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
 
 public class ButcherPlugin extends JavaPlugin implements Listener {
 
@@ -119,6 +126,7 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
                 return player;
             }
         }
+
         return null;
     }
 
@@ -127,7 +135,9 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
         ItemMeta meta = item.getItemMeta();
 
         meta.setDisplayName(ChatColor.YELLOW + "" + ChatColor.BOLD + "Монтировка");
-        meta.setLore(Collections.singletonList(ChatColor.DARK_GRAY + "Инструмент Бутчера"));
+        meta.setLore(Collections.singletonList(
+                ChatColor.DARK_GRAY + "Инструмент Бутчера"
+        ));
         meta.spigot().setUnbreakable(true);
 
         item.setItemMeta(meta);
@@ -144,6 +154,7 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
         }
 
         ItemMeta meta = item.getItemMeta();
+
         return meta != null
                 && meta.hasDisplayName()
                 && (ChatColor.YELLOW + "" + ChatColor.BOLD + "Монтировка")
@@ -170,6 +181,7 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
             return;
         }
 
+        // 28 единиц здоровья = 14 сердечек.
         player.getAttribute(Attribute.GENERIC_MAX_HEALTH).setBaseValue(28.0);
 
         if (player.getHealth() > 28.0) {
@@ -184,8 +196,10 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
     }
 
     private void scheduleNextEpisode(Player player) {
-        // Следующий приступ через случайные 35–160 секунд.
-        int seconds = 35 + random.nextInt(126);
+        // Случайный перерыв от 180 до 1200 секунд включительно:
+        // от 3 минут до 20 минут.
+        int seconds = 180 + random.nextInt(1021);
+
         nextEpisode.put(
                 player.getUniqueId(),
                 System.currentTimeMillis() + seconds * 1000L
@@ -221,7 +235,8 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
                 }
             }
 
-            if (frozenUntil.containsKey(uuid) && now >= frozenUntil.get(uuid)) {
+            if (frozenUntil.containsKey(uuid)
+                    && now >= frozenUntil.get(uuid)) {
                 frozenUntil.remove(uuid);
                 frozenLocation.remove(uuid);
             }
@@ -233,7 +248,7 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
     private void startEpisode(Player player) {
         UUID uuid = player.getUniqueId();
 
-        // Редкий мега-приступ: примерно 1 шанс из 100.
+        // Редкий мега-приступ: примерно один шанс из ста.
         boolean mega = random.nextInt(100) == 0;
 
         if (mega) {
@@ -258,18 +273,25 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
         // Обычный приступ: случайный набор эффектов и случайная длительность.
         int duration = (5 + random.nextInt(16)) * 20;
         int amplifier = random.nextInt(2);
-
         int type = random.nextInt(3);
 
         if (type == 0 || type == 2) {
             player.addPotionEffect(new PotionEffect(
-                    PotionEffectType.CONFUSION, duration, amplifier, true, true
+                    PotionEffectType.CONFUSION,
+                    duration,
+                    amplifier,
+                    true,
+                    true
             ), true);
         }
 
         if (type == 1 || type == 2) {
             player.addPotionEffect(new PotionEffect(
-                    PotionEffectType.BLINDNESS, duration, 0, true, true
+                    PotionEffectType.BLINDNESS,
+                    duration,
+                    0,
+                    true,
+                    true
             ), true);
         }
     }
@@ -299,9 +321,13 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
         }
 
         if (butcherNearby) {
-            // В Bukkit 1.12.2 этот эффект будет виден всем игрокам.
+            // В Bukkit 1.12.2 эффект свечения будет виден всем игрокам.
             chlik.addPotionEffect(new PotionEffect(
-                    PotionEffectType.GLOWING, 40, 0, true, false
+                    PotionEffectType.GLOWING,
+                    40,
+                    0,
+                    true,
+                    false
             ), true);
         } else {
             chlik.removePotionEffect(PotionEffectType.GLOWING);
@@ -310,7 +336,7 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
-        Player player = event.getPlayer();
+        final Player player = event.getPlayer();
 
         if (permanentlyDead.contains(player.getUniqueId())) {
             Bukkit.getScheduler().runTaskLater(this, new Runnable() {
@@ -349,13 +375,14 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
         }
     }
 
-    private Player getPlayerAttacker(Entity entity) {
+    private Player getPlayerAttacker(org.bukkit.entity.Entity entity) {
         if (entity instanceof Player) {
             return (Player) entity;
         }
 
         if (entity instanceof Projectile) {
             Projectile projectile = (Projectile) entity;
+
             if (projectile.getShooter() instanceof Player) {
                 return (Player) projectile.getShooter();
             }
@@ -377,7 +404,7 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
             return;
         }
 
-        // Нельзя атаковать Бутчера, кроме Члика и Тора.
+        // Бутчера могут атаковать только Члик и Тор.
         if (isButcher(victim) && !isChlik(attacker) && !isTor(attacker)) {
             event.setCancelled(true);
             attacker.sendMessage(ChatColor.RED
@@ -385,11 +412,21 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
             return;
         }
 
-        // Бутчер не может атаковать остальных игроков, кроме Члика и Тора.
+        // Бутчер может атаковать только Члика и Тора.
         if (isButcher(attacker) && !isChlik(victim) && !isTor(victim)) {
             event.setCancelled(true);
             attacker.sendMessage(ChatColor.RED
                     + "Бутчер может атаковать только Члика и Тора.");
+            return;
+        }
+
+        // Устанавливаем 10 единиц урона только при прямом ударе монтировкой.
+        // Без брони это 5 сердечек. Броня и защитные эффекты могут уменьшить урон.
+        if (!event.isCancelled()
+                && event.getDamager() instanceof Player
+                && isButcher(attacker)
+                && isCrowbar(attacker.getItemInHand())) {
+            event.setDamage(10.0);
         }
     }
 
@@ -417,7 +454,7 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
 
     @EventHandler
     public void onRespawn(PlayerRespawnEvent event) {
-        Player player = event.getPlayer();
+        final Player player = event.getPlayer();
 
         if (permanentlyDead.contains(player.getUniqueId())) {
             Bukkit.getScheduler().runTaskLater(this, new Runnable() {
@@ -446,7 +483,9 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
 
             Player player = (Player) sender;
             player.sendMessage(ChatColor.YELLOW
-                    + "Твой UUID: " + ChatColor.WHITE + player.getUniqueId());
+                    + "Твой UUID: "
+                    + ChatColor.WHITE
+                    + player.getUniqueId());
             return true;
         }
 
@@ -458,7 +497,9 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
 
             Player player = (Player) sender;
             String uuid = player.getUniqueId().toString();
-            List<String> allowed = getConfig().getStringList("allowed-butcher-uuids");
+
+            List<String> allowed =
+                    getConfig().getStringList("allowed-butcher-uuids");
 
             if (!allowed.contains(uuid)) {
                 player.sendMessage(ChatColor.RED
@@ -498,12 +539,15 @@ public class ButcherPlugin extends JavaPlugin implements Listener {
             }
 
             Location location = chlik.getLocation();
-            player.sendMessage(ChatColor.YELLOW + "Координаты Члика: "
+
+            player.sendMessage(ChatColor.YELLOW
+                    + "Координаты Члика: "
                     + ChatColor.WHITE
                     + location.getWorld().getName()
                     + " X=" + location.getBlockX()
                     + " Y=" + location.getBlockY()
                     + " Z=" + location.getBlockZ());
+
             return true;
         }
 
